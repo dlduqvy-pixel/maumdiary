@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>마음일기 — AI 감정 케어 일기</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Serif+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --cream:    #FAF8F3;
+    --sage:     #7A9E7E;
+    --sage-light: #C8DEC9;
+    --sage-pale:  #EDF5EE;
+    --dusty:    #B5937A;
+    --dusty-light: #F0E0D3;
+    --indigo:   #6B7FD7;
+    --indigo-light: #DDE3F8;
+    --rose:     #D4788A;
+    --rose-light: #F9E0E5;
+    --amber:    #C49A3C;
+    --amber-light: #FBF0D3;
+    --gray:     #8C8A84;
+    --gray-light: #F0EDEA;
+    --dark:     #2D2B28;
+    --font-serif: 'Noto Serif KR', serif;
+    --font-sans: 'Gowun Dodum', sans-serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: #E8E4DC;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100dvh;
+    padding: 20px;
+  }
+
+  /* ── Phone Shell ── */
+  .phone {
+    width: 375px;
+    height: 812px;
+    background: var(--cream);
+    border-radius: 50px;
+    box-shadow: 0 40px 80px rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.6) inset;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  /* ── Status Bar ── */
+  .status {
+    height: 44px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 28px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dark);
+    position: relative;
+    z-index: 10;
+  }
+  .status-notch {
+    width: 120px;
+    height: 30px;
+    background: var(--dark);
+    border-radius: 0 0 20px 20px;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* ── Screens ── */
+  .screen {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .screen.active { display: flex; }
+  .screen.slide-in { animation: slideIn .3s cubic-bezier(.25,.46,.45,.94) forwards; }
+  .screen.slide-out { animation: slideOut .3s cubic-bezier(.25,.46,.45,.94) forwards; }
+  .screen.slide-up { animation: slideUp .35s cubic-bezier(.25,.46,.45,.94) forwards; }
+  .screen.fade-in { animation: fadeIn .4s ease forwards; }
+
+  @keyframes slideIn  { from { transform: translateX(100%) } to { transform: translateX(0) } }
+  @keyframes slideOut { from { transform: translateX(0) }    to  { transform: translateX(-8%) opacity(.6) } }
+  @keyframes slideUp  { from { transform: translateY(100%) } to { transform: translateY(0) } }
+  @keyframes fadeIn   { from { opacity: 0 } to { opacity: 1 } }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 24px 24px;
+    scrollbar-width: none;
+  }
+  .content::-webkit-scrollbar { display: none; }
+
+  /* ── Typography ── */
+  .title-lg  { font-family: var(--font-serif); font-size: 26px; font-weight: 400; color: var(--dark); line-height: 1.35; }
+  .title-md  { font-family: var(--font-serif); font-size: 20px; font-weight: 400; color: var(--dark); line-height: 1.4; }
+  .title-sm  { font-size: 13px; font-weight: 600; color: var(--gray); letter-spacing: .06em; }
+  .body-text { font-size: 15px; color: #5A5855; line-height: 1.7; }
+
+  /* ── Nav Bar ── */
+  .navbar {
+    padding: 16px 24px 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+  }
+  .back-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--gray-light);
+    border: none;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    transition: transform .15s;
+    flex-shrink: 0;
+  }
+  .back-btn:active { transform: scale(.9); }
+
+  /* ── Buttons ── */
+  .btn-primary {
+    width: 100%;
+    padding: 16px;
+    background: var(--dark);
+    color: var(--cream);
+    border: none;
+    border-radius: 16px;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    cursor: pointer;
+    transition: transform .15s, background .15s;
+  }
+  .btn-primary:active { transform: scale(.97); }
+
+  .btn-soft {
+    width: 100%;
+    padding: 14px;
+    background: transparent;
+    color: var(--gray);
+    border: none;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  /* ═══════════════════════
+     SCREEN 1 — HOME
+  ═══════════════════════ */
+  #s-home .content { padding-top: 0; }
+
+  .home-header {
+    padding: 8px 24px 20px;
+    background: var(--cream);
+  }
+  .home-greeting { font-size: 13px; color: var(--gray); margin-bottom: 4px; }
+  .home-date { font-family: var(--font-serif); font-size: 22px; color: var(--dark); }
+
+  .plant-card {
+    margin: 0 24px 20px;
+    background: var(--sage-pale);
+    border-radius: 28px;
+    padding: 28px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .plant-card::before {
+    content: '';
+    position: absolute;
+    top: -30px; right: -30px;
+    width: 120px; height: 120px;
+    background: var(--sage-light);
+    border-radius: 50%;
+    opacity: .4;
+  }
+  .plant-emoji { font-size: 72px; margin-bottom: 12px; display: block; filter: drop-shadow(0 8px 16px rgba(0,0,0,.1)); animation: sway 3s ease-in-out infinite; }
+  @keyframes sway { 0%,100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
+  .plant-stage { font-size: 12px; font-weight: 600; color: var(--sage); letter-spacing: .08em; margin-bottom: 4px; }
+  .plant-name { font-family: var(--font-serif); font-size: 18px; color: var(--dark); margin-bottom: 12px; }
+  .streak-row { display: flex; justify-content: center; gap: 6px; }
+  .streak-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sage); opacity: .3; }
+  .streak-dot.filled { opacity: 1; }
+
+  .home-cta-wrap { padding: 0 24px 16px; }
+
+  .home-cta {
+    width: 100%;
+    padding: 18px;
+    background: var(--dark);
+    color: var(--cream);
+    border: none;
+    border-radius: 20px;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: transform .15s;
+  }
+  .home-cta:active { transform: scale(.97); }
+  .cta-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sage-light); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .3 } }
+
+  .past-entries { padding: 0 24px 32px; }
+  .past-title { font-size: 12px; font-weight: 600; color: var(--gray); letter-spacing: .06em; margin-bottom: 14px; }
+  .entry-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid #EDEAE5;
+  }
+  .entry-emoji { font-size: 24px; width: 44px; height: 44px; background: var(--gray-light); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .entry-date { font-size: 11px; color: var(--gray); margin-bottom: 3px; }
+  .entry-text { font-size: 14px; color: var(--dark); line-height: 1.4; }
+  .entry-tag { display: inline-block; font-size: 10px; background: var(--indigo-light); color: var(--indigo); padding: 2px 8px; border-radius: 99px; margin-top: 4px; }
+
+  .tab-bar {
+    height: 82px;
+    background: var(--cream);
+    border-top: 1px solid #EDEAE5;
+    display: flex;
+    align-items: flex-start;
+    padding-top: 12px;
+    flex-shrink: 0;
+  }
+  .tab-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+  .tab-icon { font-size: 22px; }
+  .tab-label { font-size: 10px; color: var(--gray); }
+  .tab-item.active .tab-label { color: var(--dark); font-weight: 600; }
+  .tab-item.active .tab-icon { filter: none; }
+
+  /* ═══════════════════════
+     SCREEN 2 — EMOTION CARDS
+  ═══════════════════════ */
+  #s-emotion .content { padding-top: 12px; }
+
+  .emotion-intro { margin-bottom: 28px; }
+  .emotion-sub { font-size: 13px; color: var(--gray); margin-bottom: 6px; }
+
+  .emotion-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .emotion-card {
+    border-radius: 22px;
+    padding: 22px 16px;
+    text-align: center;
+    cursor: pointer;
+    border: 2.5px solid transparent;
+    transition: transform .18s, border-color .18s, box-shadow .18s;
+    position: relative;
+    overflow: hidden;
+  }
+  .emotion-card:active { transform: scale(.95); }
+  .emotion-card.selected {
+    border-color: var(--dark);
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+    transform: scale(1.02);
+  }
+  .emotion-card.selected::after {
+    content: '✓';
+    position: absolute;
+    top: 10px; right: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dark);
+  }
+  .e-emoji-big { font-size: 44px; margin-bottom: 10px; display: block; }
+  .e-name { font-size: 15px; font-weight: 600; color: var(--dark); margin-bottom: 3px; }
+  .e-sub  { font-size: 11px; color: var(--gray); }
+
+  /* ═══════════════════════
+     SCREEN 3 — AI QUESTION CARD
+  ═══════════════════════ */
+  .q-progress { display: flex; gap: 6px; margin-bottom: 24px; }
+  .q-prog-dot { height: 4px; border-radius: 99px; background: var(--gray-light); flex: 1; transition: background .3s; }
+  .q-prog-dot.done { background: var(--dark); }
+  .q-prog-dot.active { background: var(--sage); }
+
+  .q-from-ai {
+    background: var(--sage-pale);
+    border-radius: 20px 20px 20px 6px;
+    padding: 16px 18px;
+    margin-bottom: 20px;
+    font-size: 15px;
+    color: var(--dark);
+    line-height: 1.6;
+    position: relative;
+  }
+  .q-ai-label { font-size: 11px; color: var(--sage); font-weight: 600; margin-bottom: 8px; letter-spacing: .04em; }
+
+  .choice-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .choice-item {
+    padding: 16px 18px;
+    background: white;
+    border-radius: 16px;
+    border: 2px solid #EDEAE5;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--dark);
+    line-height: 1.5;
+    transition: border-color .18s, background .18s, transform .15s;
+    text-align: left;
+  }
+  .choice-item:active { transform: scale(.98); }
+  .choice-item.selected {
+    border-color: var(--sage);
+    background: var(--sage-pale);
+  }
+
+  .or-divider { text-align: center; font-size: 12px; color: var(--gray); margin: 4px 0 12px; }
+  .btn-write { width: 100%; padding: 14px; background: transparent; border: 1.5px dashed #C5C0B8; border-radius: 14px; font-family: var(--font-sans); font-size: 14px; color: var(--gray); cursor: pointer; }
+
+  /* ═══════════════════════
+     SCREEN 4 — ADD MORE CONFIRM
+  ═══════════════════════ */
+  #s-confirm .content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-bottom: 60px;
+  }
+
+  .confirm-card {
+    background: var(--sage-pale);
+    border-radius: 28px;
+    padding: 36px 28px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .confirm-plant { font-size: 56px; margin-bottom: 16px; display: block; }
+  .confirm-title { font-family: var(--font-serif); font-size: 22px; color: var(--dark); margin-bottom: 10px; line-height: 1.4; }
+  .confirm-sub { font-size: 14px; color: var(--gray); line-height: 1.6; }
+
+  .confirm-btns { display: flex; flex-direction: column; gap: 10px; }
+  .btn-confirm-yes {
+    width: 100%; padding: 17px;
+    background: var(--dark); color: var(--cream);
+    border: none; border-radius: 16px;
+    font-family: var(--font-sans); font-size: 15px;
+    cursor: pointer; transition: transform .15s;
+  }
+  .btn-confirm-yes:active { transform: scale(.97); }
+  .btn-confirm-no {
+    width: 100%; padding: 14px;
+    background: transparent; color: var(--gray);
+    border: 1.5px solid #DEDAD4; border-radius: 16px;
+    font-family: var(--font-sans); font-size: 14px;
+    cursor: pointer;
+  }
+
+  /* ═══════════════════════
+     SCREEN 5 — DIARY RESULT
+  ═══════════════════════ */
+  .diary-header {
+    padding: 16px 24px 20px;
+    border-bottom: 1px solid #EDEAE5;
+    margin-bottom: 24px;
+  }
+  .diary-date-label { font-size: 12px; color: var(--gray); margin-bottom: 4px; }
+  .diary-title { font-family: var(--font-serif); font-size: 20px; color: var(--dark); }
+
+  .diary-body {
+    background: white;
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 20px;
+    font-family: var(--font-serif);
+    font-size: 16px;
+    color: #3D3B38;
+    line-height: 2;
+    position: relative;
+  }
+  .diary-body::before {
+    content: '"';
+    font-size: 60px;
+    color: var(--sage-light);
+    position: absolute;
+    top: -8px;
+    left: 16px;
+    font-family: Georgia, serif;
+    line-height: 1;
+  }
+
+  .tag-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+  .tag-chip { font-size: 12px; padding: 5px 12px; border-radius: 99px; }
+  .tag-emotion { background: var(--rose-light); color: var(--rose); }
+  .tag-keyword { background: var(--indigo-light); color: var(--indigo); }
+
+  .seed-celebration {
+    background: linear-gradient(135deg, var(--amber-light), #FEF9E7);
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .seed-icon { font-size: 40px; flex-shrink: 0; }
+  .seed-text-label { font-size: 11px; color: var(--amber); font-weight: 600; margin-bottom: 4px; letter-spacing: .04em; }
+  .seed-text-main { font-size: 15px; color: var(--dark); font-weight: 600; }
+  .seed-text-sub  { font-size: 12px; color: var(--gray); }
+
+  /* ═══════════════════════
+     SCREEN 6 — FREE WRITE
+  ═══════════════════════ */
+  .free-write-area {
+    flex: 1;
+    background: white;
+    border-radius: 20px;
+    padding: 20px;
+    margin: 0 24px 16px;
+    border: none;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    color: var(--dark);
+    line-height: 1.8;
+    resize: none;
+    outline: none;
+  }
+  .free-write-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .free-hint {
+    padding: 12px 24px 0;
+    font-size: 13px;
+    color: var(--gray);
+    line-height: 1.6;
+  }
+  .free-actions {
+    padding: 16px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* ── Animations for result ── */
+  .diary-body { animation: riseIn .5s .1s both; }
+  .tag-row    { animation: riseIn .4s .25s both; }
+  .seed-celebration { animation: riseIn .4s .4s both; }
+  @keyframes riseIn { from { opacity:0; transform:translateY(16px) } to { opacity:1; transform:none } }
+
+  /* ── AI typing indicator ── */
+  .ai-typing {
+    display: flex; align-items: center; gap: 6px;
+    padding: 16px 18px;
+    background: var(--sage-pale);
+    border-radius: 20px 20px 20px 6px;
+    width: fit-content;
+    margin-bottom: 20px;
+  }
+  .typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); animation: typingBounce 1.2s infinite; }
+  .typing-dot:nth-child(2) { animation-delay: .2s; }
+  .typing-dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes typingBounce { 0%,60%,100% { transform: translateY(0) } 30% { transform: translateY(-6px) } }
+
+  .ai-loading-screen {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px; padding: 40px;
+  }
+  .ai-loading-plant { font-size: 64px; animation: breathe 2s ease-in-out infinite; }
+  @keyframes breathe { 0%,100% { transform: scale(1) } 50% { transform: scale(1.08) } }
+  .ai-loading-text { font-family: var(--font-serif); font-size: 18px; color: var(--dark); text-align: center; line-height: 1.6; }
+  .ai-loading-sub { font-size: 13px; color: var(--gray); text-align: center; }
+
+  /* ── Scrollable content area in question screen ── */
+  #s-question .content, #s-question2 .content, #s-question3 .content, #s-question4 .content { padding-top: 20px; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- ══════════════════════════════
+       SCREEN 1 — HOME
+  ══════════════════════════════ -->
+  <div class="screen active" id="s-home">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="home-header">
+      <div class="home-greeting">안녕하세요 👋</div>
+      <div class="home-date">5월 6일 화요일</div>
+    </div>
+    <div class="content">
+      <div class="plant-card">
+        <span class="plant-emoji">🌱</span>
+        <div class="plant-stage">7일 연속</div>
+        <div class="plant-name">새싹이가 자라고 있어요</div>
+        <div class="streak-row">
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot"></div>
+          <div class="streak-dot"></div>
+          <div class="streak-dot"></div>
+        </div>
+      </div>
+
+      <div class="home-cta-wrap">
+        <button class="home-cta" onclick="goTo('s-emotion')">
+          <div class="cta-dot"></div>
+          오늘의 감정 카드 받기
+        </button>
+      </div>
+
+      <div class="past-entries">
+        <div class="past-title">지난 기록</div>
+        <div class="entry-item">
+          <div class="entry-emoji">😟</div>
+          <div>
+            <div class="entry-date">5월 5일</div>
+            <div class="entry-text">오늘은 예상치 못한 일로 마음이 무거웠다.</div>
+            <span class="entry-tag">#불안</span>
+          </div>
+        </div>
+        <div class="entry-item">
+          <div class="entry-emoji">😊</div>
+          <div>
+            <div class="entry-date">5월 4일</div>
+            <div class="entry-text">오랜만에 가벼운 마음으로 하루를 마쳤다.</div>
+            <span class="entry-tag" style="background:var(--sage-pale);color:var(--sage)">#기쁨</span>
+          </div>
+        </div>
+        <div class="entry-item" style="border-bottom:none">
+          <div class="entry-emoji">😴</div>
+          <div>
+            <div class="entry-date">5월 3일</div>
+            <div class="entry-text">온몸이 무겁고 아무것도 하기 싫었다.</div>
+            <span class="entry-tag" style="background:var(--dusty-light);color:var(--dusty)">#피로</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <div class="tab-item active"><div class="tab-icon">🏠</div><div class="tab-label">홈</div></div>
+      <div class="tab-item"><div class="tab-icon">📖</div><div class="tab-label">일기</div></div>
+      <div class="tab-item"><div class="tab-icon">📊</div><div class="tab-label">통계</div></div>
+      <div class="tab-item"><div class="tab-icon">⚙️</div><div class="tab-label">설정</div></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 2 — EMOTION CARDS
+  ══════════════════════════════ -->
+  <div class="screen" id="s-emotion">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <button class="back-btn" onclick="goBack('s-home')">←</button>
+      <span class="title-sm">오늘의 감정</span>
+    </div>
+    <div class="content">
+      <div class="emotion-intro">
+        <div class="emotion-sub">지금 이 순간</div>
+        <div class="title-lg">나는 어떤<br>감정인가요?</div>
+      </div>
+
+      <div class="emotion-grid">
+        <div class="emotion-card" style="background:#F0EDF8" onclick="selectEmotion(this,'😟','불안해','indigo')">
+          <span class="e-emoji-big">😟</span>
+          <div class="e-name">불안해</div>
+          <div class="e-sub">걱정이 많아</div>
+        </div>
+        <div class="emotion-card" style="background:#FDF0F3" onclick="selectEmotion(this,'😢','슬퍼','rose')">
+          <span class="e-emoji-big">😢</span>
+          <div class="e-name">슬퍼</div>
+          <div class="e-sub">마음이 무거워</div>
+        </div>
+        <div class="emotion-card" style="background:#FFF5E6" onclick="selectEmotion(this,'😤','답답해','amber')">
+          <span class="e-emoji-big">😤</span>
+          <div class="e-name">답답해</div>
+          <div class="e-sub">짜증이 나</div>
+        </div>
+        <div class="emotion-card" style="background:#EDF5EE" onclick="selectEmotion(this,'😊','좋아','sage')">
+          <span class="e-emoji-big">😊</span>
+          <div class="e-name">좋아</div>
+          <div class="e-sub">기분이 괜찮아</div>
+        </div>
+        <div class="emotion-card" style="background:#F5F0F8" onclick="selectEmotion(this,'😴','지쳐','dusty')">
+          <span class="e-emoji-big">😴</span>
+          <div class="e-name">지쳐</div>
+          <div class="e-sub">몸과 마음이 무거워</div>
+        </div>
+        <div class="emotion-card" style="background:#F5F5F2" onclick="selectEmotion(this,'😶','모르겠어','gray')">
+          <span class="e-emoji-big">😶</span>
+          <div class="e-name">모르겠어</div>
+          <div class="e-sub">잘 모르겠어</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 3 — QUESTION 1
+  ══════════════════════════════ -->
+  <div class="screen" id="s-question">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <button class="back-btn" onclick="goBack('s-emotion')">←</button>
+      <span class="title-sm">질문 1 / 2</span>
+    </div>
+    <div class="content">
+      <div class="q-progress">
+        <div class="q-prog-dot active"></div>
+        <div class="q-prog-dot"></div>
+        <div class="q-prog-dot"></div>
+        <div class="q-prog-dot"></div>
+      </div>
+      <div class="q-from-ai">
+        <div class="q-ai-label">🤖 AI 질문</div>
+        불안한 감정이 오늘 있었던 일 때문인가요, 아니면 앞으로의 일이 걱정되는 건가요?
+      </div>
+      <div class="choice-list" id="q1-choices">
+        <div class="choice-item" onclick="selectChoice(this, 'q1', goToQ2)">오늘 있었던 일 때문이에요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q1', goToQ2)">앞으로의 일이 걱정돼요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q1', goToQ2)">딱히 이유는 모르겠어요</div>
+      </div>
+      <div class="or-divider">또는</div>
+      <button class="btn-write" onclick="goTo('s-freewrite')">✏️ 직접 써볼게요</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 4 — QUESTION 2
+  ══════════════════════════════ -->
+  <div class="screen" id="s-question2">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <button class="back-btn" onclick="goBack('s-question')">←</button>
+      <span class="title-sm">질문 2 / 2</span>
+    </div>
+    <div class="content">
+      <div class="q-progress">
+        <div class="q-prog-dot done"></div>
+        <div class="q-prog-dot active"></div>
+        <div class="q-prog-dot"></div>
+        <div class="q-prog-dot"></div>
+      </div>
+      <div class="q-from-ai">
+        <div class="q-ai-label">🤖 AI 질문</div>
+        지금 이 순간, 나에게 가장 필요한 게 뭘까요?
+      </div>
+      <div class="choice-list" id="q2-choices">
+        <div class="choice-item" onclick="selectChoice(this, 'q2', goToConfirm)">그냥 털어버리고 싶어요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q2', goToConfirm)">누군가 들어줬으면 해요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q2', goToConfirm)">혼자 조용히 있고 싶어요</div>
+      </div>
+      <div class="or-divider">또는</div>
+      <button class="btn-write" onclick="goTo('s-freewrite')">✏️ 직접 써볼게요</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 5 — CONFIRM MORE?
+  ══════════════════════════════ -->
+  <div class="screen" id="s-confirm">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar" style="min-height:40px"></div>
+    <div class="content" style="display:flex;flex-direction:column;justify-content:center;padding-bottom:60px">
+      <div class="confirm-card">
+        <span class="confirm-plant">🌿</span>
+        <div class="confirm-title">오늘 조금 더<br>얘기할래요?</div>
+        <div class="confirm-sub" style="margin-top:10px">마음이 좀 무거워 보여서요.<br>2가지만 더 물어볼게요.</div>
+      </div>
+      <div class="confirm-btns">
+        <button class="btn-confirm-yes" onclick="goTo('s-question3')">네, 더 얘기할게요</button>
+        <button class="btn-confirm-no"  onclick="goToLoading()">오늘은 여기까지</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 6 — QUESTION 3 (optional)
+  ══════════════════════════════ -->
+  <div class="screen" id="s-question3">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <button class="back-btn" onclick="goBack('s-confirm')">←</button>
+      <span class="title-sm">추가 질문 1 / 2</span>
+    </div>
+    <div class="content">
+      <div class="q-progress">
+        <div class="q-prog-dot done"></div>
+        <div class="q-prog-dot done"></div>
+        <div class="q-prog-dot active"></div>
+        <div class="q-prog-dot"></div>
+      </div>
+      <div class="q-from-ai">
+        <div class="q-ai-label">🤖 AI 추가 질문</div>
+        요즘 비슷한 감정이 자주 드나요?
+      </div>
+      <div class="choice-list">
+        <div class="choice-item" onclick="selectChoice(this, 'q3', function(){ goTo('s-question4') })">네, 요즘 계속 이런 것 같아요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q3', function(){ goTo('s-question4') })">아니요, 오늘만 좀 유독 그래요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q3', function(){ goTo('s-question4') })">생각해보니 잘 모르겠어요</div>
+      </div>
+      <div class="or-divider">또는</div>
+      <button class="btn-write" onclick="goTo('s-freewrite')">✏️ 직접 써볼게요</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 7 — QUESTION 4 (optional)
+  ══════════════════════════════ -->
+  <div class="screen" id="s-question4">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <button class="back-btn" onclick="goBack('s-question3')">←</button>
+      <span class="title-sm">추가 질문 2 / 2</span>
+    </div>
+    <div class="content">
+      <div class="q-progress">
+        <div class="q-prog-dot done"></div>
+        <div class="q-prog-dot done"></div>
+        <div class="q-prog-dot done"></div>
+        <div class="q-prog-dot active"></div>
+      </div>
+      <div class="q-from-ai">
+        <div class="q-ai-label">🤖 AI 추가 질문</div>
+        이 감정을 지금 당장 해소하고 싶은가요, 아니면 그냥 흘려보내고 싶은가요?
+      </div>
+      <div class="choice-list">
+        <div class="choice-item" onclick="selectChoice(this, 'q4', goToLoading)">지금 당장 해결하고 싶어요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q4', goToLoading)">그냥 두면 지나갈 것 같아요</div>
+        <div class="choice-item" onclick="selectChoice(this, 'q4', goToLoading)">모르겠어요, 일단 기록만 할게요</div>
+      </div>
+      <div class="or-divider">또는</div>
+      <button class="btn-write" onclick="goTo('s-freewrite')">✏️ 직접 써볼게요</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 8 — FREE WRITE
+  ══════════════════════════════ -->
+  <div class="screen" id="s-freewrite">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <button class="back-btn" onclick="goBack('s-question')">←</button>
+      <span class="title-sm">직접 쓰기</span>
+    </div>
+    <div class="free-hint">오늘 있었던 일, 지금 느끼는 것 — 편하게 써보세요.<br>AI가 일기로 완성해드릴게요.</div>
+    <div class="free-write-wrap">
+      <textarea class="free-write-area" placeholder="오늘 팀장한테 괜히 혼났고&#10;집에 오는 길에 비도 맞음..."></textarea>
+    </div>
+    <div class="free-actions">
+      <button class="btn-primary" onclick="goToLoading()">AI 일기로 완성하기 ✨</button>
+      <button class="btn-soft" onclick="goBack('s-question')">돌아가기</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 9 — AI LOADING
+  ══════════════════════════════ -->
+  <div class="screen" id="s-loading">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="ai-loading-screen">
+      <div class="ai-loading-plant">🌱</div>
+      <div class="ai-loading-text">오늘의 감정을<br>일기로 담고 있어요</div>
+      <div class="ai-loading-sub">잠깐만요...</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 10 — DIARY RESULT
+  ══════════════════════════════ -->
+  <div class="screen" id="s-result">
+    <div class="status">
+      <span>9:41</span>
+      <div class="status-notch"></div>
+      <span>●●●</span>
+    </div>
+    <div class="navbar">
+      <span class="title-sm" style="margin-left:4px">오늘의 일기</span>
+    </div>
+    <div class="content">
+      <div class="diary-header" style="padding:0 0 16px;margin-bottom:20px;">
+        <div class="diary-date-label">2026년 5월 6일 화요일</div>
+        <div class="diary-title">불안했던 하루</div>
+      </div>
+
+      <div class="diary-body">
+        오늘은 앞으로의 일이 자꾸 마음에 걸리는 하루였다. 걱정이 꼬리를 물며 머릿속을 어지럽혔고, 지금 당장 해결할 수 없다는 게 더 답답하게 느껴졌다. 그래도 이런 마음을 기록할 수 있다는 것만으로도 조금은 가벼워지는 것 같다.
+      </div>
+
+      <div class="tag-row">
+        <span class="tag-chip tag-emotion"># 불안</span>
+        <span class="tag-chip tag-keyword"># 걱정</span>
+        <span class="tag-chip tag-keyword"># 미래</span>
+        <span class="tag-chip" style="background:var(--dusty-light);color:var(--dusty)"># 답답함</span>
+      </div>
+
+      <div class="seed-celebration">
+        <div class="seed-icon">🌱</div>
+        <div>
+          <div class="seed-text-label">씨앗 +1 획득</div>
+          <div class="seed-text-main">8일 연속 기록 중!</div>
+          <div class="seed-text-sub">30일이 되면 꽃이 피어요 🌸</div>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="goTo('s-home')" style="margin-bottom:12px">홈으로 돌아가기</button>
+    </div>
+  </div>
+
+</div><!-- /phone -->
+
+<script>
+  let currentScreen = 's-home';
+
+  function goTo(id) {
+    const from = document.getElementById(currentScreen);
+    const to   = document.getElementById(id);
+    from.classList.remove('active');
+    to.classList.add('active', 'slide-in');
+    to.addEventListener('animationend', () => to.classList.remove('slide-in'), { once: true });
+    currentScreen = id;
+  }
+
+  function goBack(id) {
+    const from = document.getElementById(currentScreen);
+    const to   = document.getElementById(id);
+    from.classList.remove('active');
+    to.classList.add('active');
+    to.style.transform = 'translateX(-8%)';
+    to.style.opacity = '.6';
+    requestAnimationFrame(() => {
+      to.style.transition = 'transform .25s ease, opacity .25s ease';
+      to.style.transform = '';
+      to.style.opacity = '';
+    });
+    setTimeout(() => { to.style.transition = ''; }, 300);
+    currentScreen = id;
+  }
+
+  function selectEmotion(el, emoji, name, color) {
+    document.querySelectorAll('.emotion-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    setTimeout(() => goTo('s-question'), 350);
+  }
+
+  function selectChoice(el, group, callback) {
+    const list = el.closest('.choice-list');
+    list.querySelectorAll('.choice-item').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    setTimeout(() => { if (callback) callback(); }, 400);
+  }
+
+  function goToQ2() { goTo('s-question2'); }
+  function goToConfirm() { goTo('s-confirm'); }
+
+  function goToLoading() {
+    goTo('s-loading');
+    setTimeout(() => goTo('s-result'), 2000);
+  }
+</script>
+</body>
+</html>
